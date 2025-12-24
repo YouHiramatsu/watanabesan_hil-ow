@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>体重ハイ＆ローゲーム（スマホ対応）</title>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+      margin: 18px;
+      background: #fafafa;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    h1, h2 {
+      margin-top: 0;
+    }
+
+    .muted {
+      color: #666;
+      font-size: 0.9rem;
+    }
+
+    /* PC → 2列 / スマホ → 1列 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .imgbox {
+      border: 1px solid #ccc;
+      background: #fff;
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 220px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .imgbox h3 {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-size: 0.8rem;
+      background: rgba(255,255,255,0.85);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    img {
+      max-width: 100%;
+      max-height: 300px;
+      height: auto;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
+    /* ボタン */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px;
+      font-size: 1rem;
+      border-radius: 10px;
+      border: 1px solid #888;
+      background: white;
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: #333;
+      font-weight: 600;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #ddd;
+      font-size: 0.8rem;
+    }
+
+    .pill-ok {
+      border-color: #0a0;
+      color: #0a0;
+    }
+
+    .pill-ng {
+      border-color: #c00;
+      color: #c00;
+    }
+
+    #message {
+      margin-top: 12px;
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+  <h1>体重ハイ＆ローゲーム</h1>
+
+  <div class="card">
+    <h2>写真</h2>
+
+    <div class="grid-2">
+      <div class="imgbox">
+        <h3>前の写真</h3>
+        <img id="baseImg">
+      </div>
+
+      <div class="imgbox">
+        <h3>次の写真</h3>
+        <img id="challengeImg">
+      </div>
+    </div>
+
+    <p class="muted">※ 写真は ./photo フォルダから読み込んでいます</p>
+  </div>
+
+  <div class="card">
+    <h2>予想を選択</h2>
+    <p class="muted">
+      前の写真と比べて、次の写真の体重がどうなっているかを当ててください。<br>
+      「同じ（完全一致）」は、登録されている体重がぴったり同じ場合のみ正解になります。
+    </p>
+    <div class="btn-row">
+      <button class="primary" id="btnHigh">前より重い（HIGH）</button>
+      <button class="primary" id="btnLow">前より軽い（LOW）</button>
+      <button id="btnSame">同じ（完全一致）</button>
+    </div>
+
+    <p id="message" class="muted"></p>
+  </div>
+
+  <div class="card">
+    <h2>スコア</h2>
+    <p id="scoreLine" class="muted">まだ回答なし</p>
+  </div>
+</div>
+
+<script>
+  // 写真と体重データ（index.html と同じ階層に photo フォルダ）
+  const photos = [
+    { "id": "p1",  "image": "photo/p1.jpeg", "weight": 84.85 },
+  { "id": "p2",  "image": "photo/p2.jpeg", "weight": 84.80 },
+  { "id": "p3",  "image": "photo/p3.jpeg", "weight": 85.90 },
+  { "id": "p4",  "image": "photo/p4.jpeg", "weight": 85.60 },
+  { "id": "p5",  "image": "photo/p5.jpeg", "weight": 84.65 },
+  { "id": "p6",  "image": "photo/p6.jpeg", "weight": 85.00 },
+  { "id": "p7",  "image": "photo/p7.jpeg", "weight": 85.40 },
+  { "id": "p8",  "image": "photo/p8.jpeg", "weight": 85.40 },
+  { "id": "p9",  "image": "photo/p9.jpeg", "weight": 84.95 },
+  { "id": "p10", "image": "photo/p10.jpeg", "weight": 85.05 },
+  { "id": "p11", "image": "photo/p11.jpeg", "weight": 84.70 },
+  { "id": "p12", "image": "photo/p12.jpeg", "weight": 86.05 },
+  { "id": "p13", "image": "photo/p13.jpeg", "weight": 85.60 },
+  { "id": "p14", "image": "photo/p14.jpeg", "weight": 84.65 },
+  { "id": "p15", "image": "photo/p15.jpeg", "weight": 85.35 },
+  { "id": "p16", "image": "photo/p16.jpeg", "weight": 85.25 },
+  { "id": "p17", "image": "photo/p17.jpeg", "weight": 84.15 },
+  { "id": "p18", "image": "photo/p18.jpeg", "weight": 83.10 },
+  { "id": "p19", "image": "photo/p19.jpeg", "weight": 84.40 },
+  { "id": "p20", "image": "photo/p20.jpeg", "weight": 83.85 },
+  { "id": "p21", "image": "photo/p21.jpeg", "weight": 84.40 },
+  { "id": "p22", "image": "photo/p22.jpeg", "weight": 83.80 },
+  { "id": "p23", "image": "photo/p23.jpeg", "weight": 83.55 },
+  { "id": "p24", "image": "photo/p24.jpeg", "weight": 84.35 },
+  { "id": "p25", "image": "photo/p25.jpeg", "weight": 84.40 },
+  { "id": "p26", "image": "photo/p26.jpeg", "weight": 84.55 },
+  { "id": "p27", "image": "photo/p27.jpeg", "weight": 84.35 },
+  { "id": "p28", "image": "photo/p28.jpeg", "weight": 82.95 },
+  { "id": "p29", "image": "photo/p29.jpeg", "weight": 84.15 },
+  { "id": "p30", "image": "photo/p30.jpeg", "weight": 84.25 },
+  { "id": "p31", "image": "photo/p31.jpeg", "weight": 85.50 },
+  { "id": "p32", "image": "photo/p32.jpeg", "weight": 84.60 },
+  { "id": "p33", "image": "photo/p33.jpeg", "weight": 84.70 },
+  { "id": "p34", "image": "photo/p34.jpeg", "weight": 85.70 },
+  { "id": "p35", "image": "photo/p35.jpeg", "weight": 85.05 },
+  { "id": "p36", "image": "photo/p36.jpeg", "weight": 84.90 },
+  { "id": "p37", "image": "photo/p37.jpeg", "weight": 85.05 },
+  { "id": "p38", "image": "photo/p38.jpeg", "weight": 85.40 },
+  { "id": "p39", "image": "photo/p39.jpeg", "weight": 85.55 },
+  { "id": "p40", "image": "photo/p40.jpeg", "weight": 85.00 },
+  { "id": "p41", "image": "photo/p41.jpeg", "weight": 87.20 },
+  { "id": "p42", "image": "photo/p42.jpeg", "weight": 85.95 },
+  { "id": "p43", "image": "photo/p43.jpeg", "weight": 85.60 },
+  { "id": "p44", "image": "photo/p44.jpeg", "weight": 85.95 },
+  { "id": "p45", "image": "photo/p45.jpeg", "weight": 85.65 },
+  { "id": "p46", "image": "photo/p46.jpeg", "weight": 85.10 },
+  { "id": "p47", "image": "photo/p47.jpeg", "weight": 85.20 },
+  { "id": "p48", "image": "photo/p48.jpeg", "weight": 85.80 },
+  { "id": "p49", "image": "photo/p49.jpeg", "weight": 86.10 },
+  { "id": "p50", "image": "photo/p50.jpeg", "weight": 85.55 },
+  { "id": "p51", "image": "photo/p51.jpeg", "weight": 85.55 },
+  { "id": "p52", "image": "photo/p52.jpeg", "weight": 85.90 },
+  { "id": "p53", "image": "photo/p53.jpeg", "weight": 85.40 },
+  { "id": "p54", "image": "photo/p54.jpeg", "weight": 85.75 },
+  { "id": "p55", "image": "photo/p55.jpeg", "weight": 85.80 },
+  { "id": "p56", "image": "photo/p56.jpeg", "weight": 85.70 },
+  { "id": "p57", "image": "photo/p57.jpeg", "weight": 84.55 },
+  { "id": "p58", "image": "photo/p58.jpeg", "weight": 84.10 },
+  { "id": "p59", "image": "photo/p59.jpeg", "weight": 84.00 },
+  { "id": "p60", "image": "photo/p60.jpeg", "weight": 84.95 },
+  { "id": "p61", "image": "photo/p61.jpeg", "weight": 85.25 },
+  { "id": "p62", "image": "photo/p62.jpeg", "weight": 84.85 },
+  { "id": "p63", "image": "photo/p63.jpeg", "weight": 84.90 },
+  { "id": "p64", "image": "photo/p64.jpeg", "weight": 85.15 },
+  { "id": "p65", "image": "photo/p65.jpeg", "weight": 85.50 },
+  { "id": "p66", "image": "photo/p66.jpeg", "weight": 84.75 },
+  { "id": "p67", "image": "photo/p67.jpeg", "weight": 86.00 },
+  { "id": "p68", "image": "photo/p68.jpeg", "weight": 85.50 },
+  { "id": "p69", "image": "photo/p69.jpeg", "weight": 85.65 },
+  { "id": "p70", "image": "photo/p70.jpeg", "weight": 85.55 },
+  { "id": "p71", "image": "photo/p71.jpeg", "weight": 86.75 },
+  { "id": "p72", "image": "photo/p72.jpeg", "weight": 86.05 },
+  { "id": "p73", "image": "photo/p73.jpeg", "weight": 86.80 },
+  { "id": "p74", "image": "photo/p74.jpeg", "weight": 85.80 },
+  { "id": "p75", "image": "photo/p75.jpeg", "weight": 86.55 },
+  { "id": "p76", "image": "photo/p76.jpeg", "weight": 88.55 },
+  { "id": "p77", "image": "photo/p77.jpeg", "weight": 86.35 },
+  { "id": "p78", "image": "photo/p78.jpeg", "weight": 87.00 },
+  { "id": "p79", "image": "photo/p79.jpeg", "weight": 86.40 },
+  { "id": "p80", "image": "photo/p80.jpeg", "weight": 87.90 },
+  { "id": "p81", "image": "photo/p81.jpeg", "weight": 87.75 },
+  { "id": "p82", "image": "photo/p82.jpeg", "weight": 87.70 },
+  { "id": "p83", "image": "photo/p83.jpeg", "weight": 87.05 },
+  { "id": "p84", "image": "photo/p84.jpeg", "weight": 87.55 },
+  { "id": "p85", "image": "photo/p85.jpeg", "weight": 88.00 },
+  { "id": "p86", "image": "photo/p86.jpeg", "weight": 86.90 },
+  { "id": "p87", "image": "photo/p87.jpeg", "weight": 88.50 },
+  { "id": "p88", "image": "photo/p88.jpeg", "weight": 86.75 },
+  { "id": "p89", "image": "photo/p89.jpeg", "weight": 87.35 },
+  { "id": "p90", "image": "photo/p90.jpeg", "weight": 86.35 },
+  { "id": "p91", "image": "photo/p91.jpeg", "weight": 86.60 },
+  { "id": "p92", "image": "photo/p92.jpeg", "weight": 87.35 },
+  { "id": "p93", "image": "photo/p93.jpeg", "weight": 86.70 }
+    // 同じ体重のペアを作りたい場合は、同じ weight のデータを追加
+    // { id: "p4", image: "photo/p4.jpg", weight: 60.0 },
+  ];
+
+  let baseIndex = null;
+  let challengeIndex = null;
+  let score = 0;
+  let total = 0;
+  let locked = false;
+
+  const $ = (id) => document.getElementById(id);
+  const baseImg = $("baseImg");
+  const challengeImg = $("challengeImg");
+  const scoreLine = $("scoreLine");
+  const messageEl = $("message");
+
+  function init() {
+    if (!Array.isArray(photos) || photos.length < 2) {
+      messageEl.textContent = "写真データが2件以上必要です。";
+      return;
+    }
+    baseIndex = randomIndex();
+    challengeIndex = randomIndex(baseIndex);
+    render();
+    messageEl.textContent = "どっちが重いか、または同じか予想してね。";
+  }
+
+  function randomIndex(exclude = null) {
+    let i;
+    do {
+      i = Math.floor(Math.random() * photos.length);
+    } while (i === exclude && photos.length > 1);
+    return i;
+  }
+
+  function render() {
+    baseImg.src = photos[baseIndex].image;
+    challengeImg.src = photos[challengeIndex].image;
+  }
+
+  function updateScore() {
+    if (total === 0) {
+      scoreLine.textContent = "まだ回答なし";
+    } else {
+      const rate = ((score / total) * 100).toFixed(1);
+      scoreLine.textContent = `正解: ${score} / ${total} 回（正解率: ${rate}%）`;
+    }
+  }
+
+  // 体重の関係を判定
+  // diff > 0 → high（前より重い）
+  // diff < 0 → low（前より軽い）
+  // diff === 0 → same（完全一致）
+  function getRelation() {
+    const base = photos[baseIndex];
+    const chal = photos[challengeIndex];
+    const diff = chal.weight - base.weight;
+
+    // 浮動小数の誤差対策としてごく小さい値は0とみなす
+    if (Math.abs(diff) < 1e-6) return "same";
+    if (diff > 0) return "high";
+    return "low";
+  }
+
+  function answer(user) {
+    if (locked) return;
+    locked = true;
+
+    const relation = getRelation();
+    const base = photos[baseIndex];
+    const chal = photos[challengeIndex];
+    const diff = chal.weight - base.weight;
+
+    const correct = (user === relation);
+    total++;
+
+    const detail =
+      `前: ${base.weight.toFixed(1)} kg / 次: ${chal.weight.toFixed(1)} kg （差: ${diff.toFixed(1)} kg）`;
+
+    if (correct) {
+      messageEl.textContent = "⭕ 正解！ " + detail;
+      messageEl.className = "pill pill-ok";
+      score++;
+    } else {
+      let expectedStr = "";
+      if (relation === "high") expectedStr = "正解は「前より重い（HIGH）」でした。";
+      else if (relation === "low") expectedStr = "正解は「前より軽い（LOW）」でした。";
+      else expectedStr = "正解は「同じ（完全一致）」でした。";
+      messageEl.textContent = "❌ はずれ… " + expectedStr + " " + detail;
+      messageEl.className = "pill pill-ng";
+    }
+
+    updateScore();
+
+    setTimeout(() => {
+      nextRound();
+      locked = false;
+    }, 1000);
+  }
+
+  function nextRound() {
+    baseIndex = challengeIndex;
+    challengeIndex = randomIndex(baseIndex);
+    render();
+    messageEl.textContent = "";
+    messageEl.className = "muted";
+  }
+
+  $("btnHigh").onclick = () => answer("high");
+  $("btnLow").onclick = () => answer("low");
+  $("btnSame").onclick = () => answer("same");
+
+  init();
+</script>
+</body>
+</html>
